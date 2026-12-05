@@ -1,0 +1,39 @@
+[size=5][b]Kranes Vital Warning[/b][/size]
+
+Warns you before Health, Hunger, Thirst or Radiation run out in SurrounDead: a popup in the game's notification area and a sound from the game's own audio, for each value on its own.
+
+[size=4][b]What it does[/b][/size]
+[list]
+[*]Warning (yellow): Health and Radiation at 50%, Hunger and Thirst at 30%.
+[*]Critical (red): Health and Radiation at 25%, Hunger and Thirst at 15%.
+[*]No spam: each level notifies exactly once. It is armed again when the value rises back above that threshold, or when you die.
+[*]Critical plays the sound at a higher pitch than Warning.
+[*]Extra one-time messages for radiation sickness, bleeding, broken bones and infection.
+[*]All settings are in Scripts/config.lua.
+[/list]
+
+[size=4][b]Requirements[/b][/size]
+[list]
+[*]SurrounDead 0.8.0
+[*]UE4SS 4.0.0. Do not run two UE4SS copies.
+[/list]
+
+[size=4][b]Install[/b][/size]
+[list=1]
+[*]Unzip the archive into [i]SurrounDead/Binaries/Win64/ue4ss/Mods/[/i]. You should end up with [i]Mods/SD-KranesVitalWarning/enabled.txt[/i] and a [i]Scripts[/i] folder next to it.
+[*]Start the game.
+[/list]
+
+[size=4][b]Multiplayer[/b][/size]
+Client-side only: it reads your own character and changes nothing for other players. Medical messages (bleeding, broken bone, infection) only show in single player and for the host.
+
+[size=4][b]Uninstall[/b][/size]
+Delete the SD-KranesVitalWarning folder. Nothing is written to your saves.
+
+[size=4][b]Tested[/b][/size]
+[list]
+[*]Linux (Proton): warnings with popup and sound in game. Not tested on Windows, but the mod only uses UE4SS Lua.
+[/list]
+
+[size=4][b]Source and license[/b][/size]
+Open source (MIT): https://github.com/LeeKrane/SD-KranesVitalWarning
