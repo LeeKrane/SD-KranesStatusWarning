@@ -2,6 +2,8 @@
 
 UE4SS Lua mod for SurrounDead that warns you when Health, Hunger, Thirst or Radiation run low: a popup in the game's notification area plus a sound using the game's own audio. Source in `mods/SD-KranesVitalWarning`.
 
+![A critical Thirst warning popup on the right side of the screen](showcase.jpg)
+
 ## Requirements
 
 SurrounDead 0.8.0 and UE4SS 4.0.0. Client-side only: it reads your own character and changes nothing for other players.
