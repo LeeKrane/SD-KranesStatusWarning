@@ -19,7 +19,7 @@ Each value is watched on its own. When it drops to or below a threshold, a popup
 | Hunger | 30 % | 15 % |
 | Thirst | 30 % | 15 % |
 
-- Each level notifies exactly once. Warning is announced when the value drops to its Warning threshold, Critical when it drops to its Critical threshold. A level is armed again when the value rises back above that level's threshold, or when you die. Critical plays the sound at a higher pitch.
+- Each level notifies exactly once. Warning is announced when the value drops to its Warning threshold, Critical when it drops to its Critical threshold. A level is armed again when the value rises back above that level's threshold, or when you die. Warning plays one low beep, Critical two.
 - Radiation: 100 % is clean, as in the game.
 - One-time messages for radiation sickness, bleeding, heavy bleeding, broken bone and infection (single player and host only).
 - No warnings in the first 10 s after loading or respawning.
@@ -30,7 +30,7 @@ Unzip a release archive into `Binaries/Win64/ue4ss/Mods/` (it contains the `SD-K
 
 ## Settings
 
-`Scripts/config.lua`: thresholds, sound on/off, volume, colours, language (`auto`, `de`, `en`). Restart the game after a change. If Hunger and Thirst read the wrong way round (the value falls after eating), set `invertHungerThirst = true`.
+`Scripts/config.lua`: thresholds, sound on/off, volume, colours, language (`auto`, `de`, `en`), `debug` for verbose lines in `UE4SS.log`. Restart the game after a change. If Hunger and Thirst read the wrong way round (the value falls after eating), set `invertHungerThirst = true`.
 
 ## Status
 

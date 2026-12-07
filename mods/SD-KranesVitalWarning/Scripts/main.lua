@@ -1,13 +1,15 @@
-local TAG = "[SD-KranesVitalWarning] "
+local log = require("log")
 local scriptDir = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*[/\\])") or ""
 local levels = assert(loadfile(scriptDir .. "levels.lua"))()
 
 local GFL_CDO = "/Game/Blueprints/GameFunctionLibrary.Default__GameFunctionLibrary_C"
 local GPS_CDO = "/Script/Engine.Default__GameplayStatics"
 local SOUNDS = {
-    "/Game/Audio/Sounds/Cue/S_Beep_Cue.S_Beep_Cue",
+    "/Game/Audio/Sounds/Wav/S_Beep.S_Beep",
     "/Game/Audio/SurvivalSoundPack/Cues/UI_click_sound_Cue.UI_click_sound_Cue",
 }
+local BEEP_PITCH = 0.4
+local SECOND_BEEP_MS = 400
 local HT_COMP = "Hunger&ThirstComponent"
 local MAX_NAMES = {
     hunger = { "MaxHunger", "MaximumHunger", "HungerMax", "MaxHungerValue" },
@@ -50,18 +52,17 @@ local pawnSeen, pawnSince = nil, 0
 local gfl, gps, sound = nil, nil, nil
 local soundTried = false
 local dumped = false
-
-local function log(msg) print(TAG .. msg .. "\n") end
-local function dbg(msg) if cfg.debug then log(msg) end end
+local lastSig
 
 local function loadConfig()
     local ok, res = pcall(function() return assert(loadfile(scriptDir .. "config.lua"))() end)
     if ok and type(res) == "table" then
         cfg = res
     else
-        log("config.lua fehlerhaft, nehme Standardwerte: " .. tostring(res))
+        log.info("config.lua broken, using defaults: " .. tostring(res))
         cfg = {}
     end
+    log.verbose = cfg.debug == true
     levels.normalize(cfg)
     cfg.soundVolume = tonumber(cfg.soundVolume) or 0.8
     cfg.messageSeconds = tonumber(cfg.messageSeconds) or 5
@@ -74,7 +75,7 @@ local function loadConfig()
             if type(r) == "string" then return r end
             return r:ToString()
         end)
-        dbg("Spielsprache: " .. tostring(ok and c))
+        log.debug("game language: " .. tostring(ok and c))
         if ok and type(c) == "string" and c:lower():sub(1, 2) == "de" then lang = "de" end
     end
     L = TEXTS[lang] or TEXTS.en
@@ -170,7 +171,7 @@ local function readRadiation(pawn)
         local ok, txt = pcall(function() return rt:GetText():ToString() end)
         local numText = ok and txt and txt:match("(%d+[%.,]?%d*)")
         local n = numText and tonumber((numText:gsub(",", ".")))
-        if cfg.debug then dbg("RadText = '" .. tostring(ok and txt) .. "'") end
+        log.debug("RadText = '" .. tostring(ok and txt) .. "'")
         if n then return math.max(0, math.min(100, n)) end
     end
     local comp = prop(pawn, "RadiationComponent")
@@ -190,10 +191,10 @@ local function readAll(pawn)
 end
 
 local function dumpOnce(pawn)
-    if dumped or not cfg.debug then return end
+    if dumped or not log.verbose then return end
     dumped = true
     local comp = prop(pawn, HT_COMP)
-    if not valid(comp) then log("debug: keine Hunger&ThirstComponent am Charakter " .. className(pawn)); return end
+    if not valid(comp) then log.debug("no Hunger&ThirstComponent on character " .. className(pawn)); return end
     local names = {}
     pcall(function()
         comp:GetClass():ForEachProperty(function(p)
@@ -201,7 +202,7 @@ local function dumpOnce(pawn)
             names[#names + 1] = n .. "=" .. tostring(prop(comp, n))
         end)
     end)
-    log("debug: Hunger&ThirstComponent: " .. table.concat(names, ", "))
+    log.debug("Hunger&ThirstComponent: " .. table.concat(names, ", "))
 end
 
 local DEFAULT_COLORS = {
@@ -257,7 +258,7 @@ local function iconOf(pc, kind)
         end
     end
     if res then iconCache[kind] = res end
-    if cfg.debug then dbg("Symbol " .. kind .. ": " .. (res and className(res) or "keins")) end
+    log.debug("icon " .. kind .. ": " .. (res and className(res) or "none"))
     return res
 end
 
@@ -301,7 +302,7 @@ local function colourPending()
 end
 
 local function notify(pc, text, style, kind)
-    log(text)
+    log.info(text)
     if not valid(gfl) then gfl = find(GFL_CDO) end
     if not valid(gfl) then return end
     local colour = colourOf(style)
@@ -314,7 +315,7 @@ local function notify(pc, text, style, kind)
             gfl:CreateNotificationUI(FText(text), nil, colour, cfg.messageSeconds, true, pc)
         end)
     end
-    if not ok then log("Meldung fehlgeschlagen: " .. tostring(err)); return end
+    if not ok then log.info("notification failed: " .. tostring(err)); return end
     if cfg.colorText ~= false then
         pendingColour[#pendingColour + 1] = { text = text, colour = colour, untilT = os.clock() + 4 }
         colourPending()
@@ -339,9 +340,15 @@ local function beep(pc, critical)
     if not cfg.sound then return end
     if not valid(gps) then gps = find(GPS_CDO) end
     local s = getSound()
-    if not valid(gps) or not s then dbg("kein Sound verfügbar"); return end
-    local pitch = critical and 1.25 or 1.0
-    pcall(function() gps:PlaySound2D(pc, s, cfg.soundVolume, pitch, 0.0, nil, nil, true) end)
+    if not valid(gps) or not s then log.debug("no sound available"); return end
+    local function one()
+        pcall(function() gps:PlaySound2D(pc, s, cfg.soundVolume, BEEP_PITCH, 0.0, nil, nil, true) end)
+    end
+    log.debug("Beep x" .. (critical and 2 or 1))
+    one()
+    if critical then
+        ExecuteWithDelay(SECOND_BEEP_MS, function() ExecuteInGameThread(one) end)
+    end
 end
 
 local function levelOf(kind, p) return levels.levelOf(cfg, kind, p) end
@@ -366,12 +373,14 @@ local function tick()
     if pawnSeen ~= addr then
         pawnSeen, pawnSince = addr, now
         state, medState = {}, {}
-        dbg("Charakter gefunden: " .. className(pawn))
+        log.debug("character found: " .. className(pawn))
     end
     if now - pawnSince < GRACE_S then return end
     dumpOnce(pawn)
 
     local v = readAll(pawn)
+    local sig = string.format("health=%s hunger=%s thirst=%s radiation=%s", pct(v.health), pct(v.hunger), pct(v.thirst), pct(v.radiation))
+    if sig ~= lastSig then lastSig = sig; log.debug(sig) end
     if v.health and v.health <= 0 then state, medState = {}, {}; return end
 
     local lines, critical = {}, false
@@ -418,11 +427,11 @@ loadConfig()
 local function safe(name, fn)
     return function()
         local ok, err = pcall(fn)
-        if not ok then log(name .. ": " .. tostring(err)) end
+        if not ok then log.info(name .. ": " .. tostring(err)) end
     end
 end
 
 LoopInGameThreadWithDelay(1000, safe("tick", tick))
 LoopInGameThreadWithDelay(100, safe("colour", colourPending))
 
-log("geladen")
+log.info("loaded" .. (log.verbose and ", debug logging on" or ""))
