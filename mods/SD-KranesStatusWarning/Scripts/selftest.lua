@@ -136,4 +136,13 @@ os.remove(marker)
 assert(oldmod.present(tmp .. "/a/b/Scripts/") == false, "old mod gone")
 os.execute("rm -rf " .. tmp)
 
+for _, n in ipairs({ "main.lua" }) do
+    local f = assert(io.open(n, "rb"))
+    local s = f:read("*a")
+    f:close()
+    for _, p in ipairs({ "LoopAsync", "ExecuteWithDelay", "ExecuteInGameThread%(%s*function" }) do
+        assert(not s:find(p), n .. " runs Lua off the game thread or passes an inline callback: " .. p)
+    end
+end
+
 print("selftest ok")

@@ -346,18 +346,22 @@ local function getSound()
     return sound
 end
 
+local beepPc, beepSound
+
+local function beepOne()
+    pcall(function() gps:PlaySound2D(beepPc, beepSound, cfg.soundVolume, BEEP_PITCH, 0.0, nil, nil, true) end)
+end
+
 local function beep(pc, count)
     if not cfg.sound then return end
     if not valid(gps) then gps = find(GPS_CDO) end
     local s = getSound()
     if not valid(gps) or not s then log.debug("no sound available"); return end
-    local function one()
-        pcall(function() gps:PlaySound2D(pc, s, cfg.soundVolume, BEEP_PITCH, 0.0, nil, nil, true) end)
-    end
+    beepPc, beepSound = pc, s
     log.debug("Beep x" .. count)
-    one()
+    beepOne()
     for i = 1, count - 1 do
-        ExecuteWithDelay(SECOND_BEEP_MS * i, function() ExecuteInGameThread(one) end)
+        ExecuteInGameThreadWithDelay(SECOND_BEEP_MS * i, beepOne)
     end
 end
 

@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.4
+- Fixed random game crashes, including one in the main menu.
+
 ## v0.3
 - Renamed to Krane's Status Warning. Delete the old Vital Warning folder first.
 - Warns when equipped weapons, helmet, armor, suppressor or muzzle brake wear out.
