@@ -1,16 +1,32 @@
-[size=5][b]Krane's Vital Warning[/b][/size]
+[size=5][b]Krane's Status Warning[/b][/size]
 
-Warns you before Health, Hunger, Thirst or Radiation run out in SurrounDead: a popup in the game's notification area and a sound from the game's own audio, for each value on its own.
+[size=4][color=#ff4040][b]Upgrading from Vital Warning? Delete the SD-KranesVitalWarning folder in Mods/ first, or every warning shows twice.[/b][/color][/size]
 
-[size=4][b]What it does[/b][/size]
+Warns you before Health, Hunger, Thirst or Radiation run out in SurrounDead, and when your equipped gear is about to wear out or lose power: a popup in the game's notification area and a sound from the game's own audio, for each value on its own.
+
+[size=4][b]Vitals[/b][/size]
 [list]
 [*]Warning (yellow): Health and Radiation at 50%, Hunger and Thirst at 30%.
 [*]Critical (red): Health and Radiation at 25%, Hunger and Thirst at 15%.
 [*]No spam: each level notifies exactly once. It is armed again when the value rises back above that threshold, or when you die.
 [*]Warning plays one low beep, Critical two.
 [*]Extra one-time messages for radiation sickness, bleeding, broken bones and infection.
-[*]All settings are in Scripts/config.lua.
 [/list]
+
+[size=4][b]Gear[/b][/size]
+[list]
+[*]Watched: equipped primary, secondary, sidearm and melee weapons, helmet and body armor.
+[*]Attachments on equipped weapons with wear, such as a suppressor or muzzle brake.
+[*]Batteries in the flashlight, the helmet night vision goggles and weapon lights and lasers.
+[*]The respirator's radiation filter.
+[*]The popup names the item as the game does. Parts show their holder in brackets, for example "Battery (Special Operations Night Vision Goggles)".
+[*]Warning (yellow) at 20%, 1 beep. Critical (red) at 10%, 2 beeps. Failing (red) at 5%, 3 beeps.
+[*]Same beep sound and volume as the vital warnings.
+[*]Each level shows once per item. It re-arms when you equip a different item, repair or recharge it above that level, or die.
+[/list]
+
+[size=4][b]Settings[/b][/size]
+All settings are in Scripts/config.lua: thresholds, sound, volume, colours, language. Gear: [i]gearWarnings[/i] (true/false), [i]gearWarnAt[/i] = 20, [i]gearCriticalAt[/i] = 10, [i]gearFailingAt[/i] = 5.
 
 [size=4][b]Requirements[/b][/size]
 [list]
@@ -20,15 +36,18 @@ Warns you before Health, Hunger, Thirst or Radiation run out in SurrounDead: a p
 
 [size=4][b]Install[/b][/size]
 [list=1]
-[*]Unzip the archive into [i]SurrounDead/Binaries/Win64/ue4ss/Mods/[/i]. You should end up with [i]Mods/SD-KranesVitalWarning/enabled.txt[/i] and a [i]Scripts[/i] folder next to it.
+[*]Unzip the archive into [i]SurrounDead/Binaries/Win64/ue4ss/Mods/[/i]. You should end up with [i]Mods/SD-KranesStatusWarning/enabled.txt[/i] and a [i]Scripts[/i] folder next to it.
 [*]Start the game.
 [/list]
+
+[size=4][b]Old version[/b][/size]
+If the old SD-KranesVitalWarning folder is still enabled, the mod shows a one-time red popup telling you to delete it.
 
 [size=4][b]Multiplayer[/b][/size]
 Client-side only: it reads your own character and changes nothing for other players. Medical messages (bleeding, broken bone, infection) only show in single player and for the host.
 
 [size=4][b]Uninstall[/b][/size]
-Delete the SD-KranesVitalWarning folder. Nothing is written to your saves.
+Delete the SD-KranesStatusWarning folder. Nothing is written to your saves.
 
 [size=4][b]Tested[/b][/size]
 [list]
@@ -36,4 +55,4 @@ Delete the SD-KranesVitalWarning folder. Nothing is written to your saves.
 [/list]
 
 [size=4][b]Source and license[/b][/size]
-Open source (MIT): https://github.com/LeeKrane/SD-KranesVitalWarning
+Open source (MIT): https://github.com/LeeKrane/SD-KranesStatusWarning

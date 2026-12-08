@@ -1,6 +1,9 @@
 local log = require("log")
 local scriptDir = (debug.getinfo(1, "S").source:gsub("^@", "")):match("^(.*[/\\])") or ""
 local levels = assert(loadfile(scriptDir .. "levels.lua"))()
+local gear = require("gear")
+local gearread = require("gearread")
+local oldmod = require("oldmod")
 
 local GFL_CDO = "/Game/Blueprints/GameFunctionLibrary.Default__GameFunctionLibrary_C"
 local GPS_CDO = "/Script/Engine.Default__GameplayStatics"
@@ -21,23 +24,27 @@ local TEXTS = {
         label = { health = "Leben", hunger = "Hunger", thirst = "Durst", radiation = "Strahlung" },
         advice = { health = "heil dich!", hunger = "iss etwas!", thirst = "trink etwas!",
                    radiation = "raus aus der Zone / Anti-Strahlen-Pillen!" },
-        warn = "Achtung", crit = "KRITISCH",
+        warn = "Achtung", crit = "KRITISCH", failing = "VERSAGT",
+        gear = { advice = { repair = "reparieren oder ersetzen!", battery = "Akku tauschen!", filter = "Filter wechseln!" } },
         sickness = "Strahlenkrankheit - Anti-Strahlen-Pillen nehmen!",
         bleed = "Du blutest - Verband anlegen!",
         heavyBleed = "Starke Blutung - sofort verbinden!",
         brokenBone = "Knochenbruch - Schiene benutzen!",
         infection = "Infektion - Antibiotika nehmen!",
+        oldMod = "Alte Vital-Warning-Mod gefunden - Mods/SD-KranesVitalWarning löschen, sonst kommt jede Warnung doppelt!",
     },
     en = {
         label = { health = "Health", hunger = "Hunger", thirst = "Thirst", radiation = "Radiation" },
         advice = { health = "heal up!", hunger = "eat something!", thirst = "drink something!",
                    radiation = "leave the zone / take anti-radiation pills!" },
-        warn = "Warning", crit = "CRITICAL",
+        warn = "Warning", crit = "CRITICAL", failing = "FAILING",
+        gear = { advice = { repair = "repair or replace!", battery = "swap the battery!", filter = "replace the filter!" } },
         sickness = "Radiation sickness - take anti-radiation pills!",
         bleed = "You are bleeding - apply a bandage!",
         heavyBleed = "Heavy bleeding - bandage now!",
         brokenBone = "Broken bone - use a splint!",
         infection = "Infection - take antibiotics!",
+        oldMod = "Old Vital Warning mod found - delete Mods/SD-KranesVitalWarning, or every warning shows twice!",
     },
 }
 local L = TEXTS.de
@@ -48,6 +55,9 @@ local GRACE_S = 10
 local cfg = {}
 local state = {}
 local medState = {}
+local gearState = {}
+local lastGearSig
+local oldModPending = oldmod.present(scriptDir)
 local pawnSeen, pawnSince = nil, 0
 local gfl, gps, sound = nil, nil, nil
 local soundTried = false
@@ -336,7 +346,7 @@ local function getSound()
     return sound
 end
 
-local function beep(pc, critical)
+local function beep(pc, count)
     if not cfg.sound then return end
     if not valid(gps) then gps = find(GPS_CDO) end
     local s = getSound()
@@ -344,10 +354,10 @@ local function beep(pc, critical)
     local function one()
         pcall(function() gps:PlaySound2D(pc, s, cfg.soundVolume, BEEP_PITCH, 0.0, nil, nil, true) end)
     end
-    log.debug("Beep x" .. (critical and 2 or 1))
+    log.debug("Beep x" .. count)
     one()
-    if critical then
-        ExecuteWithDelay(SECOND_BEEP_MS, function() ExecuteInGameThread(one) end)
+    for i = 1, count - 1 do
+        ExecuteWithDelay(SECOND_BEEP_MS * i, function() ExecuteInGameThread(one) end)
     end
 end
 
@@ -373,17 +383,23 @@ local function tick()
     if pawnSeen ~= addr then
         pawnSeen, pawnSince = addr, now
         state, medState = {}, {}
+        gear.reset(gearState)
         log.debug("character found: " .. className(pawn))
     end
     if now - pawnSince < GRACE_S then return end
     dumpOnce(pawn)
+    if oldModPending then
+        oldModPending = false
+        notify(pc, L.oldMod, "crit", nil)
+        beep(pc, 2)
+    end
 
     local v = readAll(pawn)
     local sig = string.format("health=%s hunger=%s thirst=%s radiation=%s", pct(v.health), pct(v.hunger), pct(v.thirst), pct(v.radiation))
     if sig ~= lastSig then lastSig = sig; log.debug(sig) end
-    if v.health and v.health <= 0 then state, medState = {}, {}; return end
+    if v.health and v.health <= 0 then state, medState = {}, {}; gear.reset(gearState); return end
 
-    local lines, critical = {}, false
+    local lines, deepest = {}, 0
     for _, kind in ipairs(ORDER) do
         local p = v[kind]
         local st = state[kind] or {}
@@ -393,7 +409,28 @@ local function tick()
             local head = lvl == 2 and L.crit or L.warn
             lines[#lines + 1] = { string.format("%s: %s %s - %s", head, LABEL[kind], pct(p), ADVICE[kind]),
                                   lvl == 2 and "crit" or "warn", kind }
-            if lvl == 2 then critical = true end
+            deepest = math.max(deepest, lvl)
+        end
+    end
+
+    if cfg.gearWarnings then
+        local ok, items, equipped = pcall(gearread.readAll, pawn)
+        if ok then
+            local readings = gear.collect(items, equipped)
+            if log.verbose then
+                local parts = {}
+                for _, r in ipairs(readings) do parts[#parts + 1] = r.label .. "=" .. pct(gear.percent(r.value, r.max)) end
+                local gsig = table.concat(parts, ", ")
+                if gsig ~= lastGearSig then lastGearSig = gsig; log.debug("gear: " .. gsig) end
+            end
+            for _, a in ipairs(gear.tick(gearState, readings, levels.gearThresholds(cfg))) do
+                local head = a.tier == 3 and L.failing or a.tier == 2 and L.crit or L.warn
+                lines[#lines + 1] = { string.format("%s: %s %s - %s", head, a.reading.label, pct(a.pct), gear.advice(L.gear, a.reading)),
+                                      a.tier == 1 and "warn" or "crit", nil }
+                deepest = math.max(deepest, a.tier)
+            end
+        else
+            log.debug("gear read failed: " .. tostring(items))
         end
     end
 
@@ -418,7 +455,7 @@ local function tick()
 
     if #lines > 0 then
         for _, line in ipairs(lines) do notify(pc, line[1], line[2], line[3]) end
-        beep(pc, critical)
+        beep(pc, math.max(deepest, 1))
     end
 end
 
@@ -435,3 +472,4 @@ LoopInGameThreadWithDelay(1000, safe("tick", tick))
 LoopInGameThreadWithDelay(100, safe("colour", colourPending))
 
 log.info("loaded" .. (log.verbose and ", debug logging on" or ""))
+if oldModPending then log.info(TEXTS.en.oldMod) end

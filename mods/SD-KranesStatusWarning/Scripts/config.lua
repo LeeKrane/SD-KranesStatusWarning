@@ -14,6 +14,11 @@ return {
         radiation = 25,
     },
 
+    gearWarnings = true,
+    gearWarnAt = 20,
+    gearCriticalAt = 10,
+    gearFailingAt = 5,
+
     medicalWarnings = true,
 
     sound = true,

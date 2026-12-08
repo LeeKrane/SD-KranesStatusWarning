@@ -6,14 +6,14 @@ mkdir -p "$root/dist"
 python3 - "$root" "$version" <<'PY'
 import os, sys, zipfile
 root, version = sys.argv[1:3]
-src = os.path.join(root, "mods", "SD-KranesVitalWarning")
-out = os.path.join(root, "dist", f"SD-KranesVitalWarning-{version}.zip")
+src = os.path.join(root, "mods", "SD-KranesStatusWarning")
+out = os.path.join(root, "dist", f"SD-KranesStatusWarning-{version}.zip")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for d, _, files in sorted(os.walk(src)):
         for f in sorted(files):
             if f == "selftest.lua":
                 continue
             p = os.path.join(d, f)
-            z.write(p, os.path.join("SD-KranesVitalWarning", os.path.relpath(p, src)))
+            z.write(p, os.path.join("SD-KranesStatusWarning", os.path.relpath(p, src)))
 print(out)
 PY
